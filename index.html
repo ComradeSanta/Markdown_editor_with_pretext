@@ -526,6 +526,12 @@
       const text = editor.value;
       const tokens = marked.lexer(text);
       preview.innerHTML = marked.parser(tokens);
+      // Open links in a new tab — a plain click would otherwise navigate the
+      // app window itself away from the document being edited.
+      preview.querySelectorAll('a').forEach(a => {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      });
     }
 
     editor.addEventListener('input', () => {
@@ -666,6 +672,20 @@
       dirty = false; // Content matches the file on disk
       autoGrowEditor();
       render();
+    }
+
+    // ---- OS file association (File Handling API) ----
+    // When the installed PWA is picked from the OS "Open with" menu for a
+    // .md/.docx file, Chromium delivers a FileSystemFileHandle through
+    // launchQueue (each launch opens a fresh app window). The handle is kept
+    // so a later save writes back to the same file. Guarded like the other
+    // File System Access API usages — non-Chromium browsers simply skip this.
+    if ('launchQueue' in window) {
+      launchQueue.setConsumer(async launchParams => {
+        if (!launchParams.files || launchParams.files.length === 0) return;
+        const handle = launchParams.files[0];
+        await loadFile(await handle.getFile(), handle);
+      });
     }
 
     function htmlToMarkdown(html) {

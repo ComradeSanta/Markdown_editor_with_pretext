@@ -1,4 +1,4 @@
-const CACHE_NAME = 'markdown-editor-v5';
+const CACHE_NAME = 'markdown-editor-v6';
 const APP_SHELL = [
   './',
   './index.html',

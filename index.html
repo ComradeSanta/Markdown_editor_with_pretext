@@ -567,7 +567,10 @@
     let syncingTarget = null;
 
     function syncScrollFromTo(from, to) {
-      if (syncingTarget === to) return;
+      // The echoed scroll event fires on the pane we just wrote to, which is
+      // `from` inside that follow-up call — checking `to` here never matches
+      // and let both panes write each other back, causing scroll bounce.
+      if (syncingTarget === from) return;
       const fromMax = from.scrollHeight - from.clientHeight;
       const toMax = to.scrollHeight - to.clientHeight;
       if (fromMax <= 0 || toMax <= 0) return;

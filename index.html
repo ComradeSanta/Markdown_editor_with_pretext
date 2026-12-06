@@ -79,14 +79,49 @@
       flex-shrink: 0;
     }
 
+    .brand-menu { position: relative; display: flex; }
+
     .brand {
       display: flex;
       align-items: center;
       gap: 9px;
       margin-right: 10px;
-      padding-right: 16px;
+      padding: 4px 16px 4px 8px;
+      margin-left: -8px;
       border-right: 1px solid var(--border);
       user-select: none;
+      cursor: pointer;
+      border-radius: 8px;
+    }
+
+    .brand:hover { background: var(--surface-elevated); }
+
+    .brand-dropdown { min-width: 210px; }
+
+    .settings-section {
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      padding: 4px;
+      margin: 2px 0;
+      background: var(--surface-elevated);
+      border-radius: 7px;
+    }
+
+    .settings-section.show { display: flex; }
+
+    .update-status {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 6px 14px;
+    }
+
+    .update-status:empty { display: none; }
+
+    .update-status.ready {
+      color: var(--accent);
+      cursor: pointer;
+      font-weight: 600;
     }
 
     .brand svg { width: 24px; height: 24px; border-radius: 6px; display: block; }
@@ -402,17 +437,28 @@
 </head>
 <body>
   <div class="toolbar">
-    <div class="brand">
-      <svg viewBox="0 0 512 512" aria-hidden="true">
-        <rect width="512" height="512" rx="96" fill="#cc785c"/>
-        <path d="M140 96h178l60 60v232a28 28 0 0 1-28 28H168a28 28 0 0 1-28-28Z" fill="#fff"/>
-        <path d="M318 96l60 60h-32a28 28 0 0 1-28-28Z" fill="#d5d3cf"/>
-        <rect x="176" y="196" width="120" height="28" rx="14" fill="#3d3846"/>
-        <rect x="176" y="252" width="160" height="18" rx="9" fill="#9a9996"/>
-        <rect x="176" y="294" width="96" height="18" rx="9" fill="#9a9996"/>
-        <rect x="288" y="288" width="14" height="30" rx="7" fill="#a9583e"/>
-      </svg>
-      <span>mdbare</span>
+    <div class="brand-menu">
+      <div class="brand" id="brand-btn" role="button" tabindex="0" aria-label="App menu">
+        <svg viewBox="0 0 512 512" aria-hidden="true">
+          <rect width="512" height="512" rx="96" fill="#cc785c"/>
+          <path d="M140 96h178l60 60v232a28 28 0 0 1-28 28H168a28 28 0 0 1-28-28Z" fill="#fff"/>
+          <path d="M318 96l60 60h-32a28 28 0 0 1-28-28Z" fill="#d5d3cf"/>
+          <rect x="176" y="196" width="120" height="28" rx="14" fill="#3d3846"/>
+          <rect x="176" y="252" width="160" height="18" rx="9" fill="#9a9996"/>
+          <rect x="176" y="294" width="96" height="18" rx="9" fill="#9a9996"/>
+          <rect x="288" y="288" width="14" height="30" rx="7" fill="#a9583e"/>
+        </svg>
+        <span>mdbare</span>
+      </div>
+      <div class="save-dropdown brand-dropdown" id="brand-dropdown">
+        <button id="btn-settings">Settings</button>
+        <div class="settings-section" id="settings-section">
+          <button id="btn-theme-dark">Dark theme</button>
+          <button id="btn-theme-light">Light theme</button>
+        </div>
+        <button id="btn-check-update">Check for Updates</button>
+        <div class="update-status" id="update-status"></div>
+      </div>
     </div>
     <button id="btn-new">New</button>
     <button id="btn-open">Open</button>
@@ -774,6 +820,66 @@
       saveDropdown.classList.toggle('show');
     });
     document.addEventListener('click', () => saveDropdown.classList.remove('show'));
+
+    // ---- App menu (brand icon) ----
+    // The service worker is strictly cache-first, so the app never swaps code
+    // under the user. "Check for Updates" is the only refresh path: it asks
+    // the SW to refetch the app shell, then offers a restart to apply it.
+    const brandBtn = document.getElementById('brand-btn');
+    const brandDropdown = document.getElementById('brand-dropdown');
+    const settingsSection = document.getElementById('settings-section');
+    const btnCheckUpdate = document.getElementById('btn-check-update');
+    const updateStatus = document.getElementById('update-status');
+
+    brandBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      brandDropdown.classList.toggle('show');
+    });
+    brandBtn.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); brandDropdown.classList.toggle('show'); }
+    });
+    brandDropdown.addEventListener('click', e => e.stopPropagation());
+    document.addEventListener('click', () => brandDropdown.classList.remove('show'));
+
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      settingsSection.classList.toggle('show');
+    });
+    document.getElementById('btn-theme-dark').addEventListener('click', () => setTheme('dark'));
+    document.getElementById('btn-theme-light').addEventListener('click', () => setTheme('light'));
+
+    updateStatus.addEventListener('click', () => {
+      if (updateStatus.classList.contains('ready')) location.reload();
+    });
+
+    btnCheckUpdate.addEventListener('click', async () => {
+      updateStatus.classList.remove('ready');
+      updateStatus.textContent = 'Checking…';
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (!reg || !reg.active) { updateStatus.textContent = 'Service worker not available'; return; }
+        await reg.update(); // Also pulls in a newer sw.js itself if one exists
+        const reply = await Promise.race([
+          new Promise(resolve => {
+            const ch = new MessageChannel();
+            ch.port1.addEventListener('mes' + 'sage', e => resolve(e.data), { once: true });
+            ch.port1.start();
+            reg.active.postMessage({ type: 'CHECK_UPDATE' }, [ch.port2]);
+          }),
+          // An older SW without the CHECK_UPDATE handler never replies
+          new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000))
+        ]);
+        if (!reply.online) {
+          updateStatus.textContent = 'Offline — cannot check now';
+        } else if (reply.updated) {
+          updateStatus.textContent = 'Update ready — click to restart';
+          updateStatus.classList.add('ready');
+        } else {
+          updateStatus.textContent = 'Already up to date';
+        }
+      } catch (e) {
+        updateStatus.textContent = 'Restart the app once to enable update checks';
+      }
+    });
 
     // Save as plain text (MD / TXT share the same logic, only ext and MIME differ)
     async function saveAsText(ext, mime, description) {

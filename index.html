@@ -81,22 +81,34 @@
 
     .brand-menu { position: relative; display: flex; }
 
+    /* The brand stays visually identical to a plain logo — it opens the app
+       menu on click, but must not look like a button. */
     .brand {
       display: flex;
       align-items: center;
       gap: 9px;
       margin-right: 10px;
-      padding: 4px 16px 4px 8px;
-      margin-left: -8px;
+      padding-right: 16px;
       border-right: 1px solid var(--border);
       user-select: none;
       cursor: pointer;
-      border-radius: 8px;
     }
 
-    .brand:hover { background: var(--surface-elevated); }
-
     .brand-dropdown { min-width: 210px; }
+
+    #btn-check-update {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .update-icon {
+      width: 14px;
+      height: 14px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
 
     .settings-section {
       display: none;
@@ -456,7 +468,12 @@
           <button id="btn-theme-dark">Dark theme</button>
           <button id="btn-theme-light">Light theme</button>
         </div>
-        <button id="btn-check-update">Check for Updates</button>
+        <button id="btn-check-update">
+          <span>Update</span>
+          <svg class="update-icon" id="update-icon" viewBox="0 0 24 24" fill="currentColor" hidden aria-hidden="true">
+            <path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/>
+          </svg>
+        </button>
         <div class="update-status" id="update-status"></div>
       </div>
     </div>
@@ -854,6 +871,7 @@
     btnCheckUpdate.addEventListener('click', async () => {
       updateStatus.classList.remove('ready');
       updateStatus.textContent = 'Checking…';
+      document.getElementById('update-icon').hidden = true;
       try {
         const reg = await navigator.serviceWorker.getRegistration();
         if (!reg || !reg.active) { updateStatus.textContent = 'Service worker not available'; return; }
@@ -873,6 +891,9 @@
         } else if (reply.updated) {
           updateStatus.textContent = 'Update ready — click to restart';
           updateStatus.classList.add('ready');
+          // The icon marks "an update is available"; it stays hidden when the
+          // app is already up to date.
+          document.getElementById('update-icon').hidden = false;
         } else {
           updateStatus.textContent = 'Already up to date';
         }

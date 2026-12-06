@@ -565,6 +565,7 @@
     // any scroll events that fire on it during the current task.
 
     let syncingTarget = null;
+    let releaseTimer = 0;
 
     function syncScrollFromTo(from, to) {
       // The echoed scroll event fires on the pane we just wrote to, which is
@@ -576,11 +577,13 @@
       if (fromMax <= 0 || toMax <= 0) return;
       syncingTarget = to;
       to.scrollTop = (from.scrollTop / fromMax) * toMax;
-      // Release on the next macrotask so the scroll event we just produced
-      // (and any other scroll events queued in the same task) are ignored
-      // before sync re-enables. Using a microtask/raf would let a fast-follow-up
-      // user scroll get swallowed.
-      setTimeout(() => { syncingTarget = null; }, 0);
+      // Release only after scroll activity goes quiet. During a continuous
+      // gesture (touchpad momentum) the echoed scroll event from our write
+      // arrives a full frame later, so a fixed 0ms release would be gone by
+      // then and the stale echo would write the source pane back — bouncing
+      // the scroll position against the browser's own scroll animation.
+      clearTimeout(releaseTimer);
+      releaseTimer = setTimeout(() => { syncingTarget = null; }, 100);
     }
 
     editor.addEventListener('scroll', () => syncScrollFromTo(editor, preview));

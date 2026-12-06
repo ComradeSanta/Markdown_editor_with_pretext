@@ -29,7 +29,7 @@ The single module script is organized into clearly commented sections:
 - Pretext-backed auto-grow editor — `prepare()` once per text, `layout()` on resize.
 - `render()` — `marked.lexer`/`marked.parser` into `#preview.innerHTML`.
 - Unsaved-changes warning — a `dirty` flag + `beforeunload`.
-- Synchronized scrolling — proportional (`scrollTop` fraction), with a `syncingTarget` guard released via macrotask to prevent echo loops.
+- Synchronized scrolling — proportional (`scrollTop` fraction), with a `syncingTarget` guard released after a 100ms quiet window to prevent echo loops (a shorter release loses to frame-delayed echo events during touchpad momentum and causes scroll bounce).
 - Split-pane divider — pointer-drag sets editor pane width (15%–85%).
 - File open/save — File System Access API (`showOpenFilePicker`/`showSaveFilePicker`) with `<input type="file">` / `<a download>` fallbacks. `AbortError` from user-cancelled pickers is swallowed silently.
 - OS file association — `file_handlers` in `manifest.json` lets the installed PWA appear in the OS "Open with" menu for `.md`/`.markdown`/`.txt`/`.docx`; the launched file arrives via `launchQueue.setConsumer()` (Chromium-only, guarded).
